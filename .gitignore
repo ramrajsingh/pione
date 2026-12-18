@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+*.json.key
+*service-account*.json
+*-key.json
+.DS_Store
+# saved spend ledgers (pione policy)
+.policy-state/
+# eval runs (pnpm eval)
+evals/reports/
+agent-test.json

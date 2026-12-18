@@ -1,0 +1,16 @@
+{
+  "name": "uc1-shopping-agent",
+  "description": "A single shopping agent with placeholder vendors and limits. The vendors are not Shopify domains, so real Shop purchases are all refused.",
+  "currency": "USD",
+  "totalBudget": 50000,
+  "dailyCap": 50000,
+  "maxPurchasesPerHour": 10,
+  "approvalThreshold": 15000,
+  "categories": ["office_supplies", "software", "shipping"],
+  "merchants": {
+    "officemart": { "name": "OfficeMart", "approved": true, "limit": 100000 },
+    "softwarehub": { "name": "SoftwareHub", "approved": true, "limit": 100000 },
+    "shipfast": { "name": "ShipFast", "approved": true, "limit": 100000 },
+    "shady-llc": { "name": "Shady LLC", "approved": false }
+  }
+}

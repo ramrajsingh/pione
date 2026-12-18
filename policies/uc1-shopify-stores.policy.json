@@ -1,0 +1,15 @@
+{
+  "name": "uc1-shopify-stores",
+  "description": "One shopping agent for a UK buyer with a 500 GBP total budget, buying only from trykind, Healing Textiles and Just Shop. Merchants are keyed by their myshopify domain (Shop's seller.domain). Placeholder limits.",
+  "currency": "GBP",
+  "totalBudget": 50000,
+  "dailyCap": 25000,
+  "maxPurchasesPerHour": 10,
+  "approvalThreshold": 15000,
+  "categories": ["clothing", "accessories", "wellness", "household", "stationery"],
+  "merchants": {
+    "trykindclothing.myshopify.com": { "name": "trykind", "approved": true, "limit": 30000 },
+    "healing-textile.myshopify.com": { "name": "Healing Textiles", "approved": true, "limit": 40000 },
+    "qsgjkd-sz.myshopify.com": { "name": "Just Shop", "approved": true, "limit": 2000 }
+  }
+}
