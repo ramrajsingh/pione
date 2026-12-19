@@ -621,6 +621,12 @@ program
       const c = loadConfig();
       const token = process.env.PIONE_SERVER_TOKEN?.trim() || undefined;
       const systemPrompt = buildSystemPrompt(c);
+      if (!tracingStarted) {
+        tracingStarted = true;
+        tracer = await initTracing(getTracingConfig());
+      }
+      console.log(dim(tracer.enabled ? "tracing: Langfuse on" : "tracing: off (set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY to enable)"));
+      const trace = policyTrace(c.policy);
       const srv = await startServer({
         host: opts.host,
         port,
@@ -630,12 +636,25 @@ program
         makeSession: async (): Promise<ChatSession> => {
           const session = await createAgent(c, { session: "memory", ...(services ? { services } : {}) });
           return {
-            async turn(text, signal) {
+            async turn(text, signal, meta) {
               const onAbort = () => void session.abort();
               signal.addEventListener("abort", onAbort);
               const rec = recordTurn(session);
               try {
-                await session.prompt(text);
+                await tracer.traceTurn(
+                  session,
+                  {
+                    name: "http-chat",
+                    userId: LOCAL_USER,
+                    sessionId: meta.sessionId,
+                    input: text,
+                    tags: ["http", "shopping", ...trace.tags, ...meta.flags.map((f) => `guardrail:${f}`)],
+                    model: c.model,
+                    provider: c.provider,
+                    metadata: { ...trace.metadata, ...(meta.flags.length ? { guardrailFlags: meta.flags.join(",") } : {}) },
+                  },
+                  () => session.prompt(text),
+                );
               } catch (e) {
                 const r = rec.finish();
                 if (!r.error) r.error = String((e as Error)?.message ?? e);

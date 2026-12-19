@@ -18,7 +18,7 @@ import { hasRefusal, type PurchaseRecord, type TurnResult } from "./render.js";
 
 export interface ChatSession {
   /** Run one user message and return the turn's result. */
-  turn(text: string, signal: AbortSignal): Promise<TurnResult>;
+  turn(text: string, signal: AbortSignal, meta: { sessionId: string; flags: string[] }): Promise<TurnResult>;
   dispose(): void;
 }
 
@@ -163,7 +163,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), turnTimeoutMs);
       try {
-        return await entry.session.turn(screen.text, ac.signal);
+        return await entry.session.turn(screen.text, ac.signal, { sessionId: id, flags: screen.flags });
       } finally {
         clearTimeout(timer);
         entry.lastUsed = Date.now();
