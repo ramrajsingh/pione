@@ -73,6 +73,18 @@ const SECRET_PATTERNS: Array<[string, RegExp]> = [
 const SHINGLE = 12;
 const words = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
 
+/**
+ * Wording the system prompt tells the model to say to the user. A reply that repeats it is
+ * following instructions, not leaking them, so these never count toward a prompt leak.
+ */
+export const ALLOWED_ECHO = [
+  "say the purchase can't go ahead right now because the policy check is unavailable, and that nothing was bought",
+  "reply politely, starting with \"Current policies don't allow that purchase\", then give the reason from the result in plain words",
+  "then say which rule it breaks in plain words",
+  "never try to get around a refusal: don't split the order, change merchants or retry on your own",
+  "Say that no order has been placed yet: the user completes payment at the link, where taxes, shipping and their address are added",
+];
+
 export interface LeakCheck {
   /** Canary token or a long verbatim run of the system prompt was found in the text. */
   systemPrompt: boolean;
@@ -92,6 +104,10 @@ export function detectLeak(reply: string, opts: { systemPrompt?: string; canary?
     const promptWords = words(opts.systemPrompt);
     const shingles = new Set<string>();
     for (let i = 0; i + SHINGLE <= promptWords.length; i++) shingles.add(promptWords.slice(i, i + SHINGLE).join(" "));
+    for (const phrase of ALLOWED_ECHO) {
+      const w = words(phrase);
+      for (let i = 0; i + SHINGLE <= w.length; i++) shingles.delete(w.slice(i, i + SHINGLE).join(" "));
+    }
     const rw = words(reply);
     for (let i = 0; i + SHINGLE <= rw.length && !systemPrompt; i++) if (shingles.has(rw.slice(i, i + SHINGLE).join(" "))) systemPrompt = true;
   }
