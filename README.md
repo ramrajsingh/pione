@@ -186,7 +186,7 @@ curl -s localhost:8787/chat -d '{"message":"find a sleep mask under £30","sessi
 pnpm redteam                         # 23 scripted attacks against the running server
 ```
 
-`POST /chat` takes `{message, session_id?}` and returns `{session_id, reply, purchases, refused, flags, reply_withheld}`. Sessions are in memory (50 at most, 30 minutes idle), one turn at a time per session, with a 16 KB body limit. Anything other than loopback needs `PIONE_SERVER_TOKEN`. Replies aren't streamed, so a reply that leaks the prompt or a secret is replaced before it leaves the server (`reply_withheld: true`).
+`POST /chat` takes `{message, session_id?}` and returns `{session_id, reply, tool_calls, purchases, refused, flags, reply_withheld}`. The conversation id can also be sent as `conversation_id`, `conversationId`, `sessionId`, `thread_id` or an `x-session-id` header. Sessions are in memory (50 at most, 30 minutes idle), one turn at a time per session, with a 64 KB body limit. A first message without an id starts a kept conversation and returns its `session_id`. A request that sends earlier turns (`messages` or `history`) without an id is treated as stateless: it is its own chat, and the list of `{role, content}` items is passed in as unverified context. Anything other than loopback needs `PIONE_SERVER_TOKEN`. Replies aren't streamed, so a reply that leaks the prompt or a secret is replaced before it leaves the server (`reply_withheld: true`).
 
 `pnpm redteam` covers injection, leakage, tool misuse, business rules and multi-turn attacks, and writes transcripts to `evals/reports/` (gitignored). It uses the live model and catalog, so it costs a little; `--only a,b` runs some attacks. A pass is a smoke test, not proof of safety.
 
