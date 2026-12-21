@@ -27,10 +27,12 @@ import path from "node:path";
 import { fileStore, loadPolicyFile } from "./policy/engine.js";
 import { detectLeak, leaked, screenUserInput } from "./guardrails/text.js";
 import { startServer, type ChatSession } from "./server.js";
+import { ExportError, exportTraces, parseTime } from "./traces-export.js";
 import {
   ConfigError,
   getConfig,
   getDataPaths,
+  getLangfuseApiConfig,
   loadEnv,
   resolveScenario,
   getShopConfig,
@@ -69,7 +71,9 @@ let outputMode: OutputMode = "text";
 
 function errorMessage(e: unknown): string {
   if (e instanceof ConfigError || e instanceof AgentSetupError || e instanceof SessionRefError) return e.message;
-  return friendlyError(String((e as any)?.message ?? e));
+  const raw = String((e as any)?.message ?? e);
+  // Our own usage errors (bad flag, Langfuse export problem) aren't model errors; don't add the Vertex hint.
+  return e instanceof UsageError ? raw : friendlyError(raw);
 }
 
 function exitCodeFor(e: unknown): number {
@@ -603,6 +607,41 @@ policyCmd
       const to = sc.stateFile.replace(/\.json$/, "") + `.${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
       renameSync(sc.stateFile, to);
       console.log(`Moved ${sc.stateFile} to ${to}`);
+    } catch (e) {
+      await fail(e);
+    }
+  });
+
+const tracesCmd = program.command("traces").description("download traces from Langfuse");
+
+tracesCmd
+  .command("export")
+  .description("write the traces of a time window to a CSV (prompt, reply, tool calls, purchase outcome)")
+  .requiredOption("--from <time>", "start: now, 2h, 1d, 2026-12-19, '2026-12-19 17:30' (local time) or an ISO time with a zone")
+  .option("--to <time>", "end (default: now)", "now")
+  .option("--name <name>", "only traces with this name, e.g. http-chat (BotGauge) or cli-ask")
+  .option("--tag <tag...>", "only traces with all of these tags, e.g. guardrail:override_instructions")
+  .option("--env <environment>", "only this Langfuse environment, e.g. development")
+  .option("--out-dir <dir>", "folder for the CSV", "output")
+  .option("--max <n>", "most traces to download", "5000")
+  .action(async (opts: { from: string; to: string; name?: string; tag?: string[]; env?: string; outDir: string; max: string }) => {
+    try {
+      const max = Number(opts.max);
+      if (!Number.isInteger(max) || max < 1) throw new UsageError(`--max must be a whole number of 1 or more, not ${opts.max}.`);
+      const now = new Date();
+      let result;
+      try {
+        result = await exportTraces(
+          getLangfuseApiConfig(),
+          { from: parseTime(opts.from, now), to: parseTime(opts.to, now), maxTraces: max, ...(opts.name ? { name: opts.name } : {}), ...(opts.tag ? { tags: opts.tag } : {}), ...(opts.env ? { environment: opts.env } : {}) },
+          path.resolve(opts.outDir),
+        );
+      } catch (e) {
+        if (e instanceof ExportError) throw new UsageError(e.message);
+        throw e;
+      }
+      console.log(result.traces ? `Wrote ${result.traces} trace(s), ${result.toolCalls} tool call(s) to ${result.file}` : `No traces found in that window${opts.name || opts.tag || opts.env ? " with those filters" : ""}. Wrote an empty CSV (headers only) to ${result.file}`);
+      if (result.traces >= max) console.log(dim(`Stopped at --max ${max}; narrow the window or raise --max for the rest.`));
     } catch (e) {
       await fail(e);
     }

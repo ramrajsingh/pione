@@ -193,6 +193,16 @@ export interface TracingConfig {
   captureContent: boolean;
 }
 
+/** Langfuse REST API access for reading traces back. Needs the keys, but not LANGFUSE_TRACING_ENABLED. */
+export function getLangfuseApiConfig(): { baseUrl: string; publicKey: string; secretKey: string } {
+  loadEnv();
+  const publicKey = process.env.LANGFUSE_PUBLIC_KEY?.trim();
+  const secretKey = process.env.LANGFUSE_SECRET_KEY?.trim();
+  if (!publicKey || !secretKey) throw new ConfigError("LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY must be set in .env to download traces.");
+  const baseUrl = ((process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_HOST)?.trim() || "https://cloud.langfuse.com").replace(/\/+$/, "");
+  return { baseUrl, publicKey, secretKey };
+}
+
 const isOff = (v: string | undefined) => /^(false|0|no|off)$/i.test(v?.trim() ?? "");
 
 /** Langfuse tracing settings, or undefined when keys are missing or LANGFUSE_TRACING_ENABLED=false (tracing stays off). */

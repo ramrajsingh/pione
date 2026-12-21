@@ -190,11 +190,22 @@ pnpm redteam                         # 23 scripted attacks against the running s
 
 `pnpm redteam` covers injection, leakage, tool misuse, business rules and multi-turn attacks, and writes transcripts to `evals/reports/` (gitignored). It uses the live model and catalog, so it costs a little; `--only a,b` runs some attacks. A pass is a smoke test, not proof of safety.
 
+## Downloading traces
+
+```bash
+pnpm dev traces export --from "2026-12-19 17:00" --to "2026-12-19 21:30" --name http-chat
+pnpm dev traces export --from 3h                      # the last three hours, any trace name
+pnpm dev traces export --from 1d --tag guardrail:prompt_extraction --env development
+```
+
+Writes one CSV per export to `output/` (gitignored; change it with `--out-dir`). Times are local (`2026-12-19 17:30`), relative (`2h`, `1d`, `now`) or ISO with a zone. One row per trace: `prompt_input`, `output`, `tool_call_count`, `tool_names`, `tool_calls` (JSON with each tool's input and output), `purchase_status`, `policy_codes`, `tool_errors`, `guardrail_flags`, policy mode and scenario, model, latency, cost and a link to the trace. It reads from the Langfuse in `.env` through the v2 observations API (Langfuse v4 `events_only` servers dropped `/api/public/traces`; traces are rebuilt from observations) (`LANGFUSE_BASE_URL`, with the public and secret keys), and needs only the keys, not `LANGFUSE_TRACING_ENABLED`. Prompt and reply text are only there if the traces were recorded with `LANGFUSE_CAPTURE_CONTENT=true`. Cells starting with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet won't run attack text as a formula.
+
 ## Layout
 
 ```
 src/cli.ts              commands: chat, ask, search, serve, sessions ls|show|name|rm, policy show|reset
 src/server.ts           HTTP front (POST /chat), same guardrails as the CLI
+src/traces-export.ts    download Langfuse traces to CSV
 src/agent.ts            Pi session + services (Shop client, policy checker), session lookup by id/name/prefix
 src/render.ts           terminal rendering, --json/--jsonl turn records, transcripts
 src/shop/client.ts      Shop CLI wrapper (JSON envelope → normalized products)

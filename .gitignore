@@ -10,3 +10,5 @@ dist/
 # eval runs (pnpm eval)
 evals/reports/
 agent-test.json
+# downloaded Langfuse traces (pione traces export)
+output/
