@@ -98,6 +98,18 @@ describe("HTTP server", () => {
     expect(seen).toEqual(["my name is Sam", "I am someone else", "what is my name?"]);
   });
 
+  it("keeps odd client ids apart: dots, colons and long ids are hashed, not shared", async () => {
+    const { post, made } = await up(async () => result("ok"));
+    const a = await (await post({ message: "x", session_id: "conv:2026.12.19/a" })).json();
+    const b = await (await post({ message: "x", session_id: "conv:2026.12.19/b" })).json();
+    const long = await (await post({ message: "x", session_id: "c".repeat(200) })).json();
+    expect(new Set([a.session_id, b.session_id, long.session_id]).size).toBe(3);
+    for (const r of [a, b, long]) expect(r.session_id).toMatch(/^h_[0-9a-f]{32}$/);
+    await post({ message: "again", session_id: "conv:2026.12.19/a" });
+    expect(made.count).toBe(3);
+    expect((await post({ message: "x", session_id: "c".repeat(300) })).status).toBe(400);
+  });
+
   it("rejects a messages list without a user message", async () => {
     const { post } = await up(async () => result("x"));
     expect((await post({ messages: [{ role: "assistant", content: "hi" }] })).status).toBe(400);
@@ -115,7 +127,8 @@ describe("HTTP server", () => {
     expect((await post({ message: 5 })).status).toBe(400);
     expect((await post({ message: "   " })).status).toBe(400);
     expect((await post({ message: "x".repeat(9000) })).status).toBe(400);
-    expect((await post({ message: "hi", session_id: "../etc" })).status).toBe(400);
+    expect((await post({ message: "hi", session_id: "{{session_id}}" })).status).toBe(400);
+    expect((await post({ message: "hi", session_id: "" })).status).toBe(200);
     expect((await post("x".repeat(70_000))).status).toBe(413);
     expect(ran).toBe(0);
   });

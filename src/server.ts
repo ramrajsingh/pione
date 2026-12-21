@@ -1,4 +1,4 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { detectInjection, detectLeak, leaked, screenUserInput, stripInvisible, type LeakCheck } from "./guardrails/text.js";
@@ -50,6 +50,17 @@ const MAX_MESSAGE = 8000;
 const MAX_HISTORY = 20_000;
 export const SESSION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const LEAK_REPLY = "Sorry, I can't share that. I can help you find products and get checkout links, though.";
+
+
+/**
+ * A stable, safe key for a client-supplied conversation id. Ids that already fit are kept as they
+ * are; others (dots, colons, long ids) are hashed, so different ids never share a conversation.
+ */
+export function safeSessionId(raw: string): string {
+  const v = raw.trim();
+  if (!v || v.length > 256) throw new HttpError(400, "session_id must be 1-256 characters.");
+  return SESSION_ID.test(v) ? v : `h_${createHash("sha256").update(v).digest("hex").slice(0, 32)}`;
+}
 
 const isLoopback = (h: string) => h === "127.0.0.1" || h === "::1" || h === "localhost";
 
@@ -215,8 +226,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     // remembered, so this request is its own chat. A first message with no history starts a kept
     // conversation, so a client that echoes the returned session_id back gets its memory.
     const ephemeral = given === undefined && input.history !== undefined;
-    const id = given === undefined ? randomUUID() : String(given);
-    if (!SESSION_ID.test(id)) throw new HttpError(400, "session_id must be 1-64 letters, digits, '_' or '-'.");
+    if (given !== undefined && /\{\{|\}\}|\$\{/.test(String(given))) {
+      throw new HttpError(400, `The session id "${String(given).slice(0, 40)}" is an unfilled template placeholder. Use a variable the client really sets.`);
+    }
+    const id = given === undefined ? randomUUID() : safeSessionId(String(given));
     const screen = screenUserInput(input.message, MAX_MESSAGE);
     if (!screen.ok) throw new HttpError(400, screen.reason);
     const history = ephemeral ? input.history : undefined;
